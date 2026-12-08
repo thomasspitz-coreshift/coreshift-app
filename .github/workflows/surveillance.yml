@@ -1,0 +1,36 @@
+# Surveillance des sites (choix de Thomas du 8 déc. 2026) : posée le 8 déc. (après la bascule) dans le dépôt PUBLIC coreshift-app
+# (.github/workflows/surveillance.yml ; minutes gratuites illimitées pour un dépôt public). Toutes les 5 minutes,
+# chaque adresse doit répondre ; sinon l'action échoue et GitHub prévient par email le propriétaire du dépôt.
+# Ne contient que des adresses publiques : aucun secret, aucune donnée.
+name: surveillance
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Les sites répondent
+        run: |
+          fail=0
+          check() { # adresse statut-attendu
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 "$1")
+            if [ "$code" = "$2" ]; then echo "ok   $code $1"; else echo "KO   $code $1 (attendu $2)"; fail=1; fi
+          }
+          check https://coreshift-platform.fr/ 200
+          check https://api.coreshift.fr/health 200
+          check https://coreshift.fr/ 200
+          check https://app.twinsai.fr/ 200
+          check https://api.twinsai.fr/health 200
+          check https://twinsai.fr/ 200
+          # Bases (Supabase de la machine) : la passerelle répond 401 sans clé, signe qu'elle et Caddy tournent
+          check https://base.coreshift-platform.fr/auth/v1/health 401
+          check https://base.twinsai.fr/auth/v1/health 401
+          exit $fail
